@@ -43,7 +43,16 @@ function buildEntry(raw: string): string {
     throw new Error("roast contains control characters");
   }
   // The brief demands a specific, recognisable flaw — the line must name
-  // the mess, not just insult the codebase in general.
+  // the mess, not just insult the codebase in general. Require at least
+  // one concrete marker of technical debt so a generic insult cannot slip
+  // through: "temporary" (the fix that never left), "TODO" (the promise
+  // nobody kept), or "legacy" (the code nobody owns anymore).
+  const flawMarkers = /\b(temporary|TODO|legacy)\b/i;
+  if (!flawMarkers.test(line)) {
+    throw new Error(
+      "roast does not name a specific flaw (expected 'temporary', 'TODO', or 'legacy')",
+    );
+  }
   if (!/temporary fix/i.test(line)) {
     throw new Error("roast does not name a specific flaw");
   }
@@ -58,6 +67,16 @@ function main(): void {
   const onDisk = readFileSync(OUTPUT_PATH, "utf8").replace(/\n$/, "");
   if (onDisk !== entry) {
     throw new Error("entry on disk differs from the roast");
+  }
+  // Round-trip guard: the file must contain exactly the roast plus one
+  // trailing newline — no extra blank lines, no stray whitespace — and the
+  // length counted from the file itself must still be within the gate.
+  const rawOnDisk = readFileSync(OUTPUT_PATH, "utf8");
+  if (rawOnDisk !== entry + "\n") {
+    throw new Error("entry file is not exactly the roast plus one newline");
+  }
+  if ([...onDisk].length !== [...entry].length || [...onDisk].length > 180) {
+    throw new Error("entry length on disk is out of range");
   }
   console.log(`Wrote ${entry.length} characters to ${OUTPUT_PATH}`);
 }
